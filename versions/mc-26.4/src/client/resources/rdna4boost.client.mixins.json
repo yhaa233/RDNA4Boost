@@ -1,0 +1,30 @@
+{
+  "required": true,
+  "package": "com.rdna4boost.mixin.client",
+  "compatibilityLevel": "JAVA_25",
+  "plugin": "com.rdna4boost.mixin.client.Rdna4MixinPlugin",
+  "client": [
+    "MixinMinecraftInput",
+    "MixinVulkanFeatureSets",
+    "MixinVulkanPhysicalDevice",
+    "MixinVulkanQueue",
+    "MixinVulkanQueueSubmission",
+    "MixinVulkanGpuSampler",
+    "MixinVulkanGpuSurface",
+    "MixinRenderPearlGlSurface",
+    "MixinRenderPearlGlSampler",
+    "MixinRenderPearlGlTexture",
+    "MixinIrisRenderTargets",
+    "MixinViewportUniforms",
+    "MixinGameRenderer",
+    "MixinRenderTarget",
+    "MixinFrontendCommandEncoder",
+    "MixinIrisRenderingPipeline",
+    "MixinCompositeRenderer",
+    "MixinFinalPassRenderer",
+    "MixinTransformPatcher"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

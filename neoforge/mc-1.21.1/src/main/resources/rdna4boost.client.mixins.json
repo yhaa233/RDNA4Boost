@@ -1,0 +1,21 @@
+{
+  "required": true,
+  "package": "com.rdna4boost.mixin.client",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "com.rdna4boost.mixin.client.Rdna4MixinPlugin",
+  "client": [
+    "MixinMinecraft",
+    "MixinGameRenderer",
+    "MixinRenderSystem",
+    "MixinRenderTarget",
+    "MixinIrisRenderTargets",
+    "MixinViewportUniforms",
+    "MixinIrisRenderingPipeline",
+    "MixinCompositeRenderer",
+    "MixinFinalPassRenderer",
+    "MixinTransformPatcher"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

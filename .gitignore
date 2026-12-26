@@ -1,0 +1,43 @@
+# Gradle & build outputs
+**/.gradle/
+**/build/
+**/out/
+**/bin/
+.gradle/
+build/
+
+# Runtime & test directories
+**/run/
+**/run-server/
+**/logs/
+**/crash-reports/
+
+# Packaged release artifacts (distributed via GitHub Releases)
+/dist/
+
+# Large third-party SDK binaries & local tools (FFX DLLs are distributed in Release zip)
+/third_party/
+/tools/
+/native/third_party/ffx/bin/
+*.dll
+*.so
+*.dylib
+*.a
+*.lib
+*.pdb
+*.spv
+
+# Legacy pre-0.5.0 snapshots / backups in local workspace
+/backups/
+/mc-1.21.11/
+/src/
+/build.gradle
+/settings.gradle
+/gradle.properties
+
+# IDE & OS metadata
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,52 @@
+plugins {
+    id 'java-library'
+}
+
+group = 'com.rdna4boost'
+version = '0.5.0'
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    compileOnly 'org.slf4j:slf4j-api:2.0.16'
+    compileOnly 'com.google.code.gson:gson:2.11.0'
+    compileOnly 'org.joml:joml:1.10.5'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+
+// Package unified native DLL + parameterized MV SPIR-V into common resources
+// (FFX SDK 73MB DLLs are distributed separately via dist/rdna4boost-ffx-runtime-windows-x64.zip,
+//  or optionally bundled when -PbundleFfx=true is passed).
+def nativeBuildDir = file("${rootDir}/../native/build")
+def ffxBinDir = file("${rootDir}/../native/third_party/ffx/bin")
+def bundleFfx = findProperty('bundleFfx')?.toString()?.toBoolean() ?: false
+
+processResources {
+    from(nativeBuildDir) {
+        include 'rdna4boost_native.dll'
+        into 'natives/windows-x64'
+    }
+    from(nativeBuildDir) {
+        include 'mv_compute.spv'
+        into 'assets/rdna4boost/shaders'
+    }
+    if (bundleFfx) {
+        from(ffxBinDir) {
+            include 'amd_fidelityfx_loader_vk.dll'
+            include 'amd_fidelityfx_upscaler_vk.dll'
+            include 'amd_fidelityfx_framegeneration_vk.dll'
+            into 'natives/windows-x64'
+        }
+    }
+}

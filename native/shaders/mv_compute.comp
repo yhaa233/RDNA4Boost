@@ -1,0 +1,83 @@
+#version 450
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout(set = 0, binding = 0) uniform sampler2D uDepth;
+layout(set = 0, binding = 1, rg16f) uniform writeonly image2D uOutMV;
+layout(set = 0, binding = 2, rg16f) uniform writeonly image2D uFgOutMV;
+layout(set = 0, binding = 3, r32f)  uniform writeonly image2D uFgOutDepth;
+layout(set = 0, binding = 4) uniform sampler2D uNoHandDepth;
+
+// depthMode:
+//   0 = OpenGL standard NDC [-1, 1], depth buffer [0..1] (near=0, far=1, closer = smaller depth)
+//   1 = Standard NDC [0, 1] (glClipControl ZERO_TO_ONE), depth buffer [0..1] (near=0, far=1)
+//   2 = Reversed-Z NDC [1, 0] (Vulkan / RenderPearl GL ZERO_TO_ONE), depth buffer [1..0] (near=1, far=0, closer = larger depth)
+layout(push_constant) uniform PushConstants {
+    mat4  reprojectMatrix;
+    vec2  invRenderSize;
+    vec2  curJitterNdc;
+    vec2  prevJitterNdc;
+    float hasNoHandDepth;
+    uint  depthMode;
+} pc;
+
+bool isHandPixel(float worldDepth, float noHandDepth, uint depthMode) {
+    if (depthMode == 2u) {
+        return worldDepth > (noHandDepth + 1e-5);
+    }
+    return worldDepth < (noHandDepth - 1e-5);
+}
+
+void main() {
+    ivec2 pix = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 dims = imageSize(uOutMV);
+    if (pix.x >= dims.x || pix.y >= dims.y) return;
+
+    vec2 uv = (vec2(pix) + 0.5) * pc.invRenderSize;
+    float depth = texelFetch(uDepth, pix, 0).r;
+
+    bool isHand = false;
+    if (pc.hasNoHandDepth > 0.5) {
+        float noHandDepth = texelFetch(uNoHandDepth, pix, 0).r;
+        isHand = isHandPixel(depth, noHandDepth, pc.depthMode);
+        // 1-pixel morphological dilation strictly on hand boundary pixels (independent of nonlinear Z curve)
+        if (!isHand) {
+            ivec2 pL = max(pix + ivec2(-1, 0), ivec2(0));
+            ivec2 pR = min(pix + ivec2(1, 0), dims - 1);
+            ivec2 pU = min(pix + ivec2(0, 1), dims - 1);
+            ivec2 pD = max(pix + ivec2(0, -1), ivec2(0));
+            if (isHandPixel(texelFetch(uDepth, pL, 0).r, texelFetch(uNoHandDepth, pL, 0).r, pc.depthMode) ||
+                isHandPixel(texelFetch(uDepth, pR, 0).r, texelFetch(uNoHandDepth, pR, 0).r, pc.depthMode) ||
+                isHandPixel(texelFetch(uDepth, pU, 0).r, texelFetch(uNoHandDepth, pU, 0).r, pc.depthMode) ||
+                isHandPixel(texelFetch(uDepth, pD, 0).r, texelFetch(uNoHandDepth, pD, 0).r, pc.depthMode)) {
+                isHand = true;
+            }
+        }
+    }
+
+    vec2 mv = vec2(0.0);
+    if (!isHand) {
+        // Offscreen RenderTarget orientation: uv.y = 0 -> bottom (NDC y = -1), uv.y = 1 -> top (NDC y = +1)
+        vec2 curNdcNoJitter = (uv * 2.0 - 1.0) - pc.curJitterNdc;
+        vec2 curUvNoJitter  = curNdcNoJitter * 0.5 + 0.5;
+        float curNdcZ       = (pc.depthMode == 0u) ? (depth * 2.0 - 1.0) : depth;
+
+        vec4 curClip = vec4(curNdcNoJitter, curNdcZ, 1.0);
+        vec4 prevClip = pc.reprojectMatrix * curClip;
+
+        // Strictly reject points behind the previous frame's camera plane (prevClip.w <= 0)
+        if (prevClip.w > 1e-6) {
+            vec2 prevNdc = prevClip.xy / prevClip.w;
+            vec2 prevUvNoJitter = prevNdc * 0.5 + 0.5;
+            // AMD FidelityFX convention: previousPos - currentPos in UV space (scaled by renderSize)
+            mv = clamp(prevUvNoJitter - curUvNoJitter, vec2(-2.0), vec2(2.0));
+        }
+    }
+
+    // Offscreen orientation for FSR 4.1.2 / 3.1.6 / 2.3.4 Upscaling
+    imageStore(uOutMV, pix, vec4(mv, 0.0, 0.0));
+
+    // Right-side-up Vulkan Swapchain orientation for FSR 4.0.2 Frame Generation (Y flipped + mv.y negated)
+    ivec2 fgPix = ivec2(pix.x, dims.y - 1 - pix.y);
+    imageStore(uFgOutMV, fgPix, vec4(mv.x, -mv.y, 0.0, 0.0));
+    imageStore(uFgOutDepth, fgPix, vec4(depth, 0.0, 0.0, 0.0));
+}

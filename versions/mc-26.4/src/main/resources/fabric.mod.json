@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "rdna4boost",
+  "version": "${version}",
+  "name": "RDNA4 Boost (AMD Direct + GL-VK Interop + FSR 4)",
+  "description": "AMD RDNA4 optimization, Iris pass profiler, GLSL optimizer, Anti-Lag 2, FSR 4 upscaling & Frame Generation for Minecraft 26.4 (Vulkan Direct & RenderPearl OpenGL).",
+  "authors": [
+    "RDNA4Boost"
+  ],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.rdna4boost.Rdna4BoostClient"
+    ]
+  },
+  "mixins": [
+    {
+      "config": "rdna4boost.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": ">=26.4 <26.5",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "sodium": "*",
+    "iris": "*"
+  }
+}
