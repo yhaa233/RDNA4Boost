@@ -1,0 +1,239 @@
+plugins {
+    id 'eclipse'
+    id 'idea'
+    id 'java-library'
+    id 'net.minecraftforge.gradle' version '[7.0.29,8.0)'
+    id 'net.minecraftforge.renamer' version '1.1.8+'
+    id 'net.minecraftforge.jarjar' version '0.2.3'
+}
+
+version = mod_version
+group = mod_group_id
+
+base {
+    archivesName = mod_id
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+    options.encoding = 'UTF-8'
+}
+
+// Reuse common/ shared Java sources directly (compiled to Java 17 bytecode)
+// and language files from versions/mc-1.21.1 without touching common/ or Fabric builds.
+def commonJavaDir = file('../../common/src/main/java')
+def sharedClientResDir = file('../../versions/mc-1.21.1/src/client/resources')
+def generatedSharedResDir = layout.buildDirectory.dir('generated/shared-lang/resources')
+
+def nativeBuildDir = file('../../native/build')
+def ffxBinDir = file('../../native/third_party/ffx/bin')
+def bundleFfx = findProperty('bundleFfx')?.toString()?.toBoolean() ?: false
+
+def syncSharedLang = tasks.register('syncSharedLang', Sync) {
+    from(sharedClientResDir) {
+        include 'assets/rdna4boost/lang/**'
+    }
+    into(generatedSharedResDir)
+}
+
+def verifyNativeArtifacts = tasks.register('verifyNativeArtifacts') {
+    doLast {
+        def dll = new File(nativeBuildDir, 'rdna4boost_native.dll')
+        def spv = new File(nativeBuildDir, 'mv_compute.spv')
+        if (!dll.isFile()) {
+            throw new GradleException("Required native DLL missing: ${dll.absolutePath}. Build native/ first.")
+        }
+        if (!spv.isFile()) {
+            throw new GradleException("Required MV SPIR-V shader missing: ${spv.absolutePath}. Build native/ first.")
+        }
+        if (bundleFfx) {
+            ['amd_fidelityfx_loader_vk.dll', 'amd_fidelityfx_upscaler_vk.dll', 'amd_fidelityfx_framegeneration_vk.dll'].each { name ->
+                def f = new File(ffxBinDir, name)
+                if (!f.isFile()) {
+                    throw new GradleException("Required FFX DLL missing for -PbundleFfx=true: ${f.absolutePath}")
+                }
+            }
+        }
+    }
+}
+
+sourceSets {
+    main {
+        java.srcDir(commonJavaDir)
+        resources.srcDir(syncSharedLang)
+    }
+}
+
+minecraft {
+    mappings channel: mapping_channel, version: mapping_version
+
+    runs {
+        configureEach {
+            workingDir.convention layout.projectDirectory.dir('run')
+            systemProperty 'forge.logging.markers', 'REGISTRIES'
+        }
+
+        register('client') {
+            systemProperty 'forge.enabledGameTestNamespaces', mod_id
+            def runDirProp = findProperty('runDir')
+            if (runDirProp) {
+                workingDir = file(runDirProp.toString())
+            }
+            def qpWorld = findProperty('quickPlayWorld')
+            if (qpWorld) {
+                args '--quickPlaySingleplayer', qpWorld.toString()
+            }
+        }
+
+        register('server') {
+            workingDir = layout.projectDirectory.dir('run-server')
+            systemProperty 'forge.enabledGameTestNamespaces', mod_id
+            args '--nogui'
+        }
+    }
+}
+
+repositories {
+    minecraft.mavenizer(it)
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Modrinth'
+                url = 'https://api.modrinth.com/maven'
+            }
+        }
+        filter {
+            includeGroup 'maven.modrinth'
+        }
+    }
+    mavenCentral()
+}
+
+// Register Jar-in-Jar before dependencies block so the `jarJar` configuration exists.
+jarJar.register()
+
+def withEmbeddium = findProperty('withEmbeddium')?.toString()?.toBoolean() ?: false
+def withOculus = findProperty('withOculus')?.toString()?.toBoolean() ?: false
+
+dependencies {
+    implementation minecraft.dependency("net.minecraftforge:forge:${minecraft_version}-${forge_version}")
+
+    // Mixin AP + MixinExtras AP (ensures @WrapOperation targets are written into rdna4boost.refmap.json)
+    annotationProcessor 'org.spongepowered:mixin:0.8.7:processor'
+    compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:${mixinextras_version}"))
+    implementation("io.github.llamalad7:mixinextras-forge:${mixinextras_version}")
+    jarJar("io.github.llamalad7:mixinextras-forge:${mixinextras_version}")
+
+    // Optional shader & rendering dependencies (compile-only by default; toggleable for isolated dev runClient tests)
+    def embeddiumDep = renamer.dependency("maven.modrinth:embeddium:${embeddium_version}")
+    def oculusDep = renamer.dependency("maven.modrinth:oculus:${oculus_version}")
+    compileOnly embeddiumDep
+    compileOnly oculusDep
+    if (withEmbeddium) {
+        runtimeOnly embeddiumDep
+    }
+    if (withOculus) {
+        runtimeOnly oculusDep
+    }
+}
+
+renamer.mappings.from minecraft.dependency.toSrgFile
+
+renamer.enableMixinRefmaps {
+    config "${mod_id}.client.mixins.json"
+    refMap = "${mod_id}.refmap.json"
+}
+
+tasks.named('processResources', ProcessResources) {
+    dependsOn(verifyNativeArtifacts)
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+
+    def replaceProperties = [
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            forge_version          : forge_version,
+            forge_version_range    : forge_version_range,
+            loader_version_range   : loader_version_range,
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : mod_version,
+            mod_authors            : mod_authors,
+            mod_description        : mod_description
+    ]
+    inputs.properties replaceProperties
+
+    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
+        expand replaceProperties
+    }
+
+    from(nativeBuildDir) {
+        include 'rdna4boost_native.dll'
+        into 'natives/windows-x64'
+    }
+    from(nativeBuildDir) {
+        include 'mv_compute.spv'
+        into 'assets/rdna4boost/shaders'
+    }
+    if (bundleFfx) {
+        from(ffxBinDir) {
+            include 'amd_fidelityfx_loader_vk.dll'
+            include 'amd_fidelityfx_upscaler_vk.dll'
+            include 'amd_fidelityfx_framegeneration_vk.dll'
+            into 'natives/windows-x64'
+        }
+    }
+}
+
+tasks.named('jar', Jar) {
+    archiveBaseName = mod_id
+    archiveClassifier = 'unobfuscated-slim'
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    manifest {
+        attributes([
+                'Specification-Title'     : mod_id,
+                'Specification-Vendor'    : mod_authors,
+                'Specification-Version'   : '1',
+                'Implementation-Title'    : project.name,
+                'Implementation-Version'  : project.version,
+                'Implementation-Vendor'   : mod_authors,
+                'MixinConfigs'            : "${mod_id}.client.mixins.json"
+        ])
+    }
+}
+
+tasks.named('jarJar', Jar) {
+    archiveBaseName = mod_id
+    archiveClassifier = 'unobfuscated'
+}
+
+// Remap jarJar output (Mojmap classes + refmap + bundled META-INF/jarjar/mixinextras-forge) -> final SRG production JAR
+def renameJarJarTask = renamer.classes(tasks.named('jarJar', Jar)) {
+    archiveBaseName = mod_id
+    archiveClassifier = ''
+    mappings renamer.mixin.generatedMappings
+}
+
+tasks.named('assemble') {
+    dependsOn renameJarJarTask
+}
+
+tasks.register('printDependencyPaths') {
+    doLast {
+        configurations.compileClasspath.resolve().each { f ->
+            if (f.name.contains('forge') || f.name.contains('minecraft') || f.name.contains('embeddium') || f.name.contains('oculus') || f.name.contains('mixin')) {
+                println "DEP: ${f.absolutePath}"
+            }
+        }
+    }
+}

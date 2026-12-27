@@ -1,0 +1,24 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.rdna4boost.mixin.client",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "rdna4boost.refmap.json",
+  "plugin": "com.rdna4boost.mixin.client.Rdna4MixinPlugin",
+  "client": [
+    "MixinMinecraft",
+    "MixinGameRenderer",
+    "MixinRenderSystem",
+    "MixinRenderTarget",
+    "MixinIrisRenderTargets",
+    "MixinViewportUniforms",
+    "MixinIrisRenderingPipeline",
+    "MixinShaderPrinter",
+    "MixinCompositeRenderer",
+    "MixinFinalPassRenderer",
+    "MixinTransformPatcher"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

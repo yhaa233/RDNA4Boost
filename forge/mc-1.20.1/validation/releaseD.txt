@@ -1,0 +1,19 @@
+=== RDNA4Boost Iris Shader Performance Report ===
+Timestamp: 2026-12-27T14:45:31.4493441
+GPU: AMD Radeon RX 9070 XT | Driver 26.12.1 (LLPC) | 64 CUs Wave64 | VRAM 1901/15419 MiB | Power 74W (56% 45C)
+External FFX Runtime: OK
+Shaders Active: true | Auto-Suspend: OFF | State: ACTIVE
+Backend: OpenGL <-> Vulkan Interop | DepthMode: GL_NEG1_TO_1 | Anti-Lag 2: YIELD(FG)
+FSR 4: 4.1.2 [Quality (1.5x) 768x480 -> 1152x720] | FrameGen: ACTIVE 2x (156.4 FPS) [4.0.2]
+Avg FPS: 78.3 | 1% Low: 71.5 | Avg Frame: 12.78 ms
+
+Render Stage / Pass            Avg (ms)  Peak (ms)  % Frame
+----------------------------------------------------------------
+GPU:WorldTotal                     0.72       2.21     5.7%
+GPU:Terrain+GBuf                   0.28       0.71     2.2%
+GPU:ShadowPass                     0.15       0.70     1.1%
+GPU:COMPOSITE                      0.12       1.50     0.9%
+GPU:Translucent                    0.11       1.48     0.9%
+GPU:DEFERRED                       0.06       0.37     0.4%
+CPU:WorldTotal                     0.48       1.20     3.7%
+RDNA4:GLVK_FSR4                    0.26      55.59     2.0%

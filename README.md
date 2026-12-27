@@ -1,7 +1,7 @@
 # RDNA4Boost (v0.5.0)
 
 面向 **AMD RDNA 4**（及兼容 AMD Radeon GPU）的 Minecraft 客户端高性能图形加速模组（Windows x64）。  
-基于统一的 **Java 21 / 25 核心 + C++20 原生 GL↔Vulkan 互操作 / Vulkan Direct 引擎 + AMD FidelityFX SDK v2.4.0**，为 Minecraft 1.21.1 至 26.4（Fabric 与 1.21.1 NeoForge）提供 **FSR 4.1.2 超分辨率**、**FSR 4.0.2 帧生成（2x）**、**AMD Anti-Lag 2 低延迟**、**Iris 光影 RDNA4 GLSL 着色器优化**与 **GPU Pass 实时性能分析**。
+基于统一的 **Java 17 / 21 / 25 核心 + C++20 原生 GL↔Vulkan 互操作 / Vulkan Direct 引擎 + AMD FidelityFX SDK v2.4.0**，为 Minecraft 1.20.1 Forge、1.21.1 NeoForge 以及 1.21.1 至 26.4 Fabric 提供 **FSR 4.1.2 超分辨率**、**FSR 4.0.2 帧生成（2x）**、**AMD Anti-Lag 2 低延迟**、**Iris / Oculus 光影 RDNA4 GLSL 着色器优化**与 **GPU Pass 实时性能分析**。
 
 ---
 
@@ -50,11 +50,12 @@
 
 ## 模组版本与对应 Minecraft 客户端对照表（v0.5.0）
 
-> 所有 Release 中的模组 JAR 均为 **Windows x64 客户端专用**（约 370–405 KB），配置文件统一保存于 `config/rdna4boost.json`。  
-> **Sodium 与 Iris 均为可选依赖**，未安装时也可正常启动运行。
+> 所有 Release 中的模组 JAR 均为 **Windows x64 客户端专用**（Fabric / NeoForge 约 370–405 KB；Forge 1.20.1 含嵌套 MixinExtras 约 981 KB），配置文件统一保存于 `config/rdna4boost.json`。  
+> **Sodium / Embeddium 与 Iris / Oculus 均为可选依赖**，未安装时也可正常启动运行。
 
-| Release JAR 文件名 | 对应 Minecraft 客户端版本 | 加载器与前置要求 | Java 版本 | 图形后端 | 适配测试的 Sodium / Iris 版本（可选） |
+| Release JAR 文件名 | 对应 Minecraft 客户端版本 | 加载器与前置要求 | Java 版本 | 图形后端 | 适配测试的 Sodium/Embeddium & Iris/Oculus 版本（可选） |
 |---|---|---|---|---|---|
+| `rdna4boost-0.5.0+mc1.20.1-forge.jar` | **1.20.1** (`[1.20.1, 1.20.2)`) | **Forge** `47.2.0+`（实测 `47.4.26`，Gradle 目标 `47.4.32`；内置 MixinExtras `0.5.0`） | Java 17+ | GL↔Vulkan Interop | Embeddium `0.3.31+mc1.20.1` / Oculus `1.8.0` |
 | `rdna4boost-0.5.0+mc1.21.1-neoforge.jar` | **1.21.1** (`[1.21.1, 1.21.2)`) | **NeoForge** `21.1.x`（推荐 `21.1.268`，搭配 Sodium 0.8.15 需 `>=21.1.262`） | Java 21+ | GL↔Vulkan Interop | Sodium `0.8.15-neoforge` / Iris `1.8.14-beta.1+1.21.1-neoforge` |
 | `rdna4boost-0.5.0+mc1.21.1.jar` | **1.21 – 1.21.1** | **Fabric** Loader `>=0.16.0` + Fabric API | Java 21+ | GL↔Vulkan Interop | Sodium `0.8.15-fabric` / Iris `1.8.14-beta.1+1.21.1-fabric` |
 | `rdna4boost-0.5.0+mc1.21.4.jar` | **1.21.2 – 1.21.4** | **Fabric** Loader `>=0.16.0` + Fabric API | Java 21+ | GL↔Vulkan Interop | Sodium `0.6.13-fabric` / Iris `1.8.8+1.21.4-fabric` |
@@ -72,7 +73,7 @@
 ## 安装指南（两步完成）
 
 ### 第一步：安装对应版本的模组 JAR
-从 [Releases](../../releases) 页面根据上表下载对应 Minecraft 版本和加载器（Fabric 或 NeoForge）的 `.jar` 文件，放入客户端的 `mods/` 目录。
+从 [Releases](../../releases) 页面根据上表下载对应 Minecraft 版本和加载器（Forge、NeoForge 或 Fabric）的 `.jar` 文件，放入客户端的 `mods/` 目录。
 
 ### 第二步：安装外置 AMD FidelityFX SDK 运行库（全版本共用，仅需解压一次）
 为保持每个模组 JAR 轻量化（约 380 KB），约 73 MB 的 AMD FidelityFX SDK v2.4.0 动态库打包在 Release 的 **`rdna4boost-ffx-runtime-windows-x64.zip`** 中。请解压至以下**任意一个**位置：
@@ -92,14 +93,18 @@
 
 ```text
 .
-├── common/                 # 纯 Java 21 跨版本核心（状态机、配置、相机重投影、JNI 桥接、Shader 优化器、Pass 分析器）
+├── common/                 # 纯 Java 跨版本核心（状态机、配置、相机重投影、JNI 桥接、Shader 优化器、Pass 分析器）
 ├── native/                 # C++20 原生引擎（GL<->Vulkan Interop、Vulkan Direct、JNI、MV Compute Shader）
 ├── versions/               # Minecraft 1.21.1 ~ 26.4 的 10 个 Fabric 版本模块
 ├── neoforge/
 │   └── mc-1.21.1/          # Minecraft 1.21.1 原生 NeoForge 模块（含 README 与 PORTING_REPORT）
+├── forge/
+│   └── mc-1.20.1/          # Minecraft 1.20.1 原生 Forge 模块（Java 17，含 README、PORTING_REPORT、QA 与 localbuild）
 └── scripts/
     ├── build-all.ps1       # 统一构建全部 Fabric 版本（支持 -IncludeNeoForge）
-    └── build-neoforge-1.21.1.ps1  # 独立构建 NeoForge 1.21.1 正式 JAR
+    ├── build-neoforge-1.21.1.ps1  # 独立构建 NeoForge 1.21.1 正式 JAR
+    ├── build-forge-1.20.1.ps1     # 独立 Gradle 构建 Forge 1.20.1 正式 JAR（JDK 17）
+    └── build-forge-local.py       # 使用本机 Forge 47.4.26 SRG 库的离线备用构建脚本
 ```
 
 ---
@@ -109,6 +114,9 @@
 > 构建 Native C++20 引擎需准备 Vulkan Headers、AMD FidelityFX SDK v2.4.0 及 Python + `ziglang`；如果仅构建 Java 模组，可配合预编译原生产物使用 `-SkipNative`。
 
 ```powershell
+# 构建 Minecraft 1.20.1 Forge 版本（需 JDK 17；离线本机库构建见 forge/mc-1.20.1/localbuild/README.md）
+.\scripts\build-forge-1.20.1.ps1 -SkipNative
+
 # 构建 Minecraft 1.21.1 NeoForge 版本（需 JDK 21）
 .\scripts\build-neoforge-1.21.1.ps1 -SkipNative
 
@@ -119,7 +127,9 @@
 .\scripts\build-all.ps1 -SkipNative -IncludeNeoForge
 ```
 
-更多 NeoForge 1.21.1 移植与验证细节请参阅 [neoforge/mc-1.21.1/README.md](neoforge/mc-1.21.1/README.md) 与 [neoforge/mc-1.21.1/PORTING_REPORT.md](neoforge/mc-1.21.1/PORTING_REPORT.md)。
+更多移植与验证细节请参阅：
+- Forge 1.20.1：[forge/mc-1.20.1/README.md](forge/mc-1.20.1/README.md)、[forge/mc-1.20.1/PORTING_REPORT.md](forge/mc-1.20.1/PORTING_REPORT.md)、[forge/mc-1.20.1/QA.md](forge/mc-1.20.1/QA.md)
+- NeoForge 1.21.1：[neoforge/mc-1.21.1/README.md](neoforge/mc-1.21.1/README.md)、[neoforge/mc-1.21.1/PORTING_REPORT.md](neoforge/mc-1.21.1/PORTING_REPORT.md)
 
 ## 许可证
 
